@@ -1,0 +1,11 @@
+FROM node:lts-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends curl \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN npm install -g @wiremock/cli
+
+# Shim the path the scripts expect so they need no changes
+RUN mkdir -p /sbin/wiremock-cli \
+ && printf '#!/bin/sh\nexec wiremock "$@"\n' > /sbin/wiremock-cli/entrypoint.sh \
+ && chmod +x /sbin/wiremock-cli/entrypoint.sh

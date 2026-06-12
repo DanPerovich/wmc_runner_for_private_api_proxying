@@ -1,0 +1,63 @@
+name: wiremock-runner
+ 
+services:
+  init-pull:
+    build:
+      context: .
+      dockerfile: Dockerfile.cli
+    image: wiremock-cli-custom:latest
+    entrypoint: ["/bin/sh", "/scripts/init-pull.sh"]
+    environment:
+      WMC_API_TOKEN: ${WMC_API_TOKEN:?set WMC_API_TOKEN in .env}
+      MOCK_API_IDS: ${MOCK_API_IDS:-}
+      XDG_CONFIG_HOME: /work/.wiremock
+    volumes:
+      - ./.wiremock:/work/.wiremock
+      - ./scripts:/scripts:ro
+    restart: "no"
+ 
+  runner:
+    image: ${RUNNER_IMAGE:-wiremock/wiremock-runner:latest}
+    depends_on:
+      init-pull:
+        condition: service_completed_successfully
+    environment:
+      WMC_DEFAULT_MODE: serve
+      WMC_ADMIN_PORT: "9999"
+      WMC_API_TOKEN: ${WMC_API_TOKEN}
+      WMC_RUN_WATCH: "true"
+      WMC_RUN_REQUEST_LOG_LEVEL: ${WMC_RUN_REQUEST_LOG_LEVEL:-minimal}
+      JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=75.0}
+    volumes:
+      - ./.wiremock:/work/.wiremock
+    # These MUST match the pinned port values in ./.wiremock/wiremock.yaml.
+    ports:
+      - "8080-9079:8080-9079"
+      - "9999:9999"
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1G
+        reservations:
+          cpus: "0.5"
+          memory: 512M
+ 
+  sync:
+    build:
+      context: .
+      dockerfile: Dockerfile.cli
+    image: wiremock-cli-custom:latest
+    depends_on:
+      init-pull:
+        condition: service_completed_successfully
+    entrypoint: ["/bin/sh", "/scripts/sync.sh"]
+    environment:
+      WMC_API_TOKEN: ${WMC_API_TOKEN}
+      XDG_CONFIG_HOME: /work/.wiremock
+      SYNC_INTERVAL: ${SYNC_INTERVAL:-300}
+    volumes:
+      - ./.wiremock:/work/.wiremock
+      - ./scripts:/scripts:ro
+    restart: unless-stopped
