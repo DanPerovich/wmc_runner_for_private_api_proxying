@@ -1,3 +1,2 @@
 .env
 .wiremock*
-compose_old.yaml
